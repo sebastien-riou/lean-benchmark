@@ -4,6 +4,7 @@ set(CMAKE_SYSTEM_PROCESSOR riscv32)
 # Core MCU flags, CPU, instruction set and FPU setup
 set(cpu_PARAMS ${cpu_PARAMS}
   -mabi=ilp32 
-  -march=rv32imc_zbb_zbc_zbs_zicsr
+  # the Hazard3's extensions (RP2350), the flags of crypto-benchmark's rv32imcb target and of lean-bsp-pico2:
+  # no Zbc, Zbkc or Zbkx, which the Hazard3 does not have
+  -march=rv32imac_zicsr_zifencei_zba_zbb_zbs_zbkb
 )
-# zbkb_zbkc_zbkx_ not supported by Renode
