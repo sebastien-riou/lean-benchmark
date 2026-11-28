@@ -20,7 +20,10 @@ __attribute__((weak)) void _leancom_error_handler(uint32_t err_code){
   while(1);
 }
 
-__attribute__((weak)) void LBMK_clear_caches(){
+//default: no cache to clear, can be overridden by the user
+//noipa: with LTO, arm-none-eabi GCC 14 inlines a weak definition into LBMK_timeit even when the link takes the
+//user's (non-LTO) one, so the user's was never called
+__attribute__((weak,noipa)) void LBMK_clear_caches(){
 }
 
 void _leancom_rx(void*data, unsigned int size){
