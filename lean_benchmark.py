@@ -326,6 +326,50 @@ class SerialWithException():
     def write(self, data):
         self.impl.write(data)
 
+class LeancomDevice(leancom.Device):
+    """leancom.Device whose printed text also goes through the exception detection. Over lean-com, the device's
+    exception report is printed (PRINT packets), which leancom.Device only echoes to stdout: SerialWithException,
+    which sees the data packets, never saw it. Here the first printed line containing EXCEPTION raises
+    DeviceRuntimeError, and report_line() then gives the report's lines, that one first."""
+    def __init__(self, device):
+        super().__init__(device)
+        self.text = bytearray() # printed text not yet ended by a newline
+        self.report = None # once the exception is seen: its report's lines not yet given
+
+    def _printed(self, data):
+        print(data.decode(errors='replace'), end='', flush=True) # as leancom.Device does
+        self.text += data
+        self._take_lines()
+
+    def _take_lines(self):
+        while b'\n' in self.text:
+            line, _, rest = bytes(self.text).partition(b'\n')
+            self.text = bytearray(rest)
+            if self.report is not None:
+                self.report.append(line + b'\n')
+            elif SerialWithException.EXCEPTION in line:
+                self.report = [line + b'\n']
+                raise DeviceRuntimeError() # the lines after it stay in self.text, for report_line
+
+    def rx_core(self):
+        while True:
+            packet_type, data = self.rx_packet()
+            if packet_type == self.TX_REQ:
+                raise RuntimeError('Device is waiting for a packet')
+            if packet_type == self.PRINT:
+                self._printed(data)
+            if packet_type == self.RX_DATA:
+                return data
+
+    def report_line(self):
+        """The exception report's next line, ending with a newline; what the device sends besides text is dropped."""
+        self._take_lines()
+        while not self.report:
+            packet_type, data = self.rx_packet()
+            if packet_type == self.PRINT:
+                self._printed(data)
+        return self.report.pop(0)
+
 if __name__ == '__main__':
     scriptname = os.path.basename(__file__)
     parser = argparse.ArgumentParser(scriptname)
@@ -415,7 +459,7 @@ if __name__ == '__main__':
             port = PollingPort(serial.Serial(args.device, exclusive=args.exclusive,baudrate=args.baud), what=args.device)
             polling_port = port
             port.set_deadline(None if args.sync_timeout < 0 else args.sync_timeout)
-            ser = leancom.Device(port)
+            ser = LeancomDevice(port)
             logging.info(f'{args.device}: waiting for the lean-com handshake')
             try:
                 ser.synchronize()
@@ -517,6 +561,7 @@ if __name__ == '__main__':
     except DeviceRuntimeError:
         # The device stops after reporting an exception: log what it prints next (crypto-benchmark prints an
         # "Error code: 0x..." line), then fail instead of waiting for results that will not come. No pickle.
+        # Over lean-com the report is printed text, which LeancomDevice gives line by line.
         logging.error("Device raised an exception")
         wait = args.exception_wait
         if wait >= 0:
@@ -524,9 +569,10 @@ if __name__ == '__main__':
                 polling_port.set_deadline(wait)
             elif isinstance(source.impl, serial.Serial):
                 source.impl.timeout = wait
+        read_line = source.impl.report_line if isinstance(source.impl, LeancomDevice) else source.impl.readline
         while True:
             try:
-                raw = source.impl.readline()
+                raw = read_line()
             except SyncTimeout:
                 logging.error(f'no error code from the device within {wait:g}s')
                 break
