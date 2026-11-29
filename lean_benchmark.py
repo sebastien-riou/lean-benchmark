@@ -330,26 +330,40 @@ class LeancomDevice(leancom.Device):
     """leancom.Device whose printed text also goes through the exception detection. Over lean-com, the device's
     exception report is printed (PRINT packets), which leancom.Device only echoes to stdout: SerialWithException,
     which sees the data packets, never saw it. Here the first printed line containing EXCEPTION raises
-    DeviceRuntimeError, and report_line() then gives the report's lines, that one first."""
+    DeviceRuntimeError, and report_line() then gives the report's lines, that one first.
+    Printed text is echoed to stdout as it comes, as leancom.Device does, up to the end of that line only: the report
+    is logged line by line instead, and echoing the rest of its packet would cut into the first log line."""
     def __init__(self, device):
         super().__init__(device)
         self.text = bytearray() # printed text not yet ended by a newline
+        self.echoed = 0 # how much of self.text is echoed already
         self.report = None # once the exception is seen: its report's lines not yet given
 
     def _printed(self, data):
-        print(data.decode(errors='replace'), end='', flush=True) # as leancom.Device does
         self.text += data
         self._take_lines()
 
+    def _echo(self, end):
+        """Echo self.text up to end, from where the last echo stopped."""
+        if end > self.echoed:
+            print(self.text[self.echoed:end].decode(errors='replace'), end='', flush=True)
+            self.echoed = end
+
     def _take_lines(self):
         while b'\n' in self.text:
-            line, _, rest = bytes(self.text).partition(b'\n')
-            self.text = bytearray(rest)
+            end = self.text.index(b'\n') + 1
+            line = bytes(self.text[:end])
+            if self.report is None:
+                self._echo(end)
+            del self.text[:end]
+            self.echoed = 0
             if self.report is not None:
-                self.report.append(line + b'\n')
+                self.report.append(line)
             elif SerialWithException.EXCEPTION in line:
-                self.report = [line + b'\n']
+                self.report = [line]
                 raise DeviceRuntimeError() # the lines after it stay in self.text, for report_line
+        if self.report is None:
+            self._echo(len(self.text)) # the start of a line, at once: the device may print progress
 
     def rx_core(self):
         while True:
