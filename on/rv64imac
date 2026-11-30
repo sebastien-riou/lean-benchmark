@@ -1,0 +1,12 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/gcc-riscv-none-elf.cmake")
+set(CMAKE_SYSTEM_PROCESSOR riscv64)
+
+# Core MCU flags, CPU, instruction set and FPU setup
+set(cpu_PARAMS ${cpu_PARAMS}
+  # the PolarFire SoC's E51 (hart 0, no FPU): the flags of crypto-benchmark's rv64imac target and of
+  # lean-bsp-mpfs-disco-kit's e51 target
+  -march=rv64imac_zicsr_zifencei
+  -mabi=lp64
+  -mcmodel=medany
+  -mstrict-align
+)
