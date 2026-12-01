@@ -532,7 +532,9 @@ if __name__ == '__main__':
         return out_str
 
     try:
-        read_lines_until(b'lean-benchmark start')
+        # since v0.0.16 the device announces 64-bit cycle counts; older firmwares send 32-bit ones
+        banner = read_lines_until((b'lean-benchmark start', b'lean-benchmark start, 64-bit cycles'))
+        read_cycles = read_u64 if banner.rstrip().endswith(b'64-bit cycles') else read_u32
         
         info = []
         ninfo = read_u32()
@@ -559,7 +561,7 @@ if __name__ == '__main__':
             result['case_index'] = case_index
             results_data = list()
             for i in range(0,setup_info['ntrials']):
-                cycles = read_u32()
+                cycles = read_cycles()
                 stack  = read_u32()
                 heap   = read_u64()
                 extra_data = list()

@@ -7,6 +7,7 @@ The python code and the library leverage [lean-com](https://github.com/sebastien
 
 The library measure the execution time and the stack size actually consumed in one run.
 The user specify how to get the current time on the target platform, so the reported number can be either time or clock cycles.
+Durations are 64-bit since v0.0.16. By default the counter is taken for a 32-bit one (such as Arm's DWT CYCCNT) and durations are computed modulo 2^32, which handles one wrap; a platform with a full 64-bit counter overrides `LBMK_cpu_timestamp_bits()` to return 64, and can then time calls longer than 2^32 cycles. Firmwares from v0.0.16 announce their 64-bit records on the start line; `lean_benchmark.py` still reads older ones.
 
 The library allows to add associated data to each trial. For example, if benchmarking ML-DSA sign operation, it is useful to report the number of repetitions that occured.
 

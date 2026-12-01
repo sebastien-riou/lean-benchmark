@@ -6,6 +6,10 @@
 //functions that must be provided by the environment
 void LBMK_com_tx(const void*data, unsigned int size);
 uint64_t LBMK_get_cpu_timestamp();
+//optional: the width in bits of the counter LBMK_get_cpu_timestamp reads. A duration is computed modulo 2^bits, so
+//one wrap of a narrower counter is handled. 32 by default (e.g. Arm's DWT CYCCNT); return 64 for a full 64-bit
+//counter (e.g. RISC-V mcycle on RV64), which then measures calls longer than 2^32 cycles
+unsigned int LBMK_cpu_timestamp_bits();
 void LBMK_init_heap_usage();
 uint64_t LBMK_get_heap_usage();//you can call LBMK_is_within_benchmarked_func to know if an allocation is done by the benchmarked function or not
 void LBMK_clear_caches();
@@ -38,7 +42,7 @@ void LBMK_announce_end();
 
 //helper functions if the main function cannot be used
 typedef struct {
-  uint32_t cycles;
+  uint64_t cycles;
   uint32_t stack_size;
 } benchmark_result_t;
 
@@ -48,7 +52,7 @@ void LBMK_memcpy_io(void*dst, const void*src, unsigned int size);
 void LBMK_memset_io(void*dst, uint8_t val, unsigned int size);
 void LBMK_init_stack(uint32_t max_size);
 uintptr_t LBMK_measure_stack_size(uint32_t max_size);
-uint64_t LBMK_timeit(uint64_t (*dut)(uintptr_t*), void*args, uint32_t*cycles);
+uint64_t LBMK_timeit(uint64_t (*dut)(uintptr_t*), void*args, uint64_t*cycles);
 bool LBMK_is_within_benchmarked_func();
 
 //additional helper functions

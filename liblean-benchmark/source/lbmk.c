@@ -26,6 +26,19 @@ __attribute__((weak)) void _leancom_error_handler(uint32_t err_code){
 __attribute__((weak,noipa)) void LBMK_clear_caches(){
 }
 
+//default: a 32-bit counter (durations modulo 2^32, as before 64-bit durations), can be overridden by the user;
+//noipa for the same reason as LBMK_clear_caches
+__attribute__((weak,noipa)) unsigned int LBMK_cpu_timestamp_bits(){
+  return 32;
+}
+
+//a duration modulo the width of the counter: one wrap of a counter narrower than 64 bits is handled
+static uint64_t counter_delta(uint64_t end, uint64_t start){
+  const unsigned int bits = LBMK_cpu_timestamp_bits();
+  const uint64_t delta = end - start;
+  return bits >= 64 ? delta : delta & ((UINT64_C(1) << bits) - 1);
+}
+
 void _leancom_rx(void*data, unsigned int size){
   LBMK_com_rx(data,size);
 }
@@ -135,7 +148,7 @@ bool __attribute__((noinline)) LBMK_is_within_benchmarked_func(){
 
 //noipa: with LTO, cloning this for a known dut would let the dut be inlined between the
 //timestamp reads, where its computations can move across them
-uint64_t __attribute__((noinline,noipa)) LBMK_timeit(uint64_t (*dut)(uintptr_t*), void*args, uint32_t*cycles){
+uint64_t __attribute__((noinline,noipa)) LBMK_timeit(uint64_t (*dut)(uintptr_t*), void*args, uint64_t*cycles){
   LBMK_init_heap_usage();
   LBMK_clear_caches();
   within_benchmarked_func = 1;
@@ -143,14 +156,14 @@ uint64_t __attribute__((noinline,noipa)) LBMK_timeit(uint64_t (*dut)(uintptr_t*)
   const uint64_t out = dut(args);
   const uint64_t end = LBMK_get_cpu_timestamp();
   within_benchmarked_func = 0;
-  *cycles = end-start;
+  *cycles = counter_delta(end, start);
   return out;
 }
 
 uint64_t LBMK_benchmarkit_core(uint64_t (*dut)(uintptr_t*), uintptr_t*args,  unsigned int size, unsigned int max_stack_size, benchmark_result_t*result){
   uintptr_t safe_args[size / sizeof(uintptr_t)];
   uint64_t (*funcs[2])(uintptr_t*) = {donothing, dut};
-  uint32_t cycles[2];
+  uint64_t cycles[2];
   uint64_t out = 0;
   LBMK_memcpy_io(safe_args, args, size); // prevent build time optimizations
   LBMK_init_stack(max_stack_size);
@@ -160,13 +173,14 @@ uint64_t LBMK_benchmarkit_core(uint64_t (*dut)(uintptr_t*), uintptr_t*args,  uns
   const uint32_t stack_size = LBMK_measure_stack_size(max_stack_size);
   uint64_t safe_out;
   LBMK_memcpy_io(&safe_out, &out, sizeof(safe_out)); // prevent build time optimizations
-  result->cycles = cycles[1]-cycles[0];
+  result->cycles = counter_delta(cycles[1], cycles[0]); // the call, less the timing of an empty one
   result->stack_size = stack_size;
   return safe_out;
 }
 
 void LBMK_announce_start(unsigned int ninfo, const char*info[]){
-  write_string("\nlean-benchmark start\n");
+  // since v0.0.16 the records carry 64-bit cycle counts: the host reads the format from this line (lean_benchmark.py)
+  write_string("\nlean-benchmark start, 64-bit cycles\n");
   write_u32(ninfo);
   for(unsigned int i=0;i<ninfo;i++){
     write_string(info[i]);
@@ -190,7 +204,7 @@ void LBMK_benchmarkit(benchmark_setup_t*setup, unsigned int case_index){
     if(setup->args_setup) setup->args_setup(args);
     uint64_t output = LBMK_benchmarkit_core(setup->dut,args,sizeof(args),setup->max_stack_size,&result);
     if(setup->post_exec) setup->post_exec(extra_data_info, args, output);
-    write_u32(result.cycles);
+    write_u64(result.cycles);
     write_u32(result.stack_size);
     const uint64_t heap_usage = LBMK_get_heap_usage();
     write_u64(heap_usage);
