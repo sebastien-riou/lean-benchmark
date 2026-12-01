@@ -23,6 +23,7 @@ if [[ ! -z "$ARM_NONE_EABI" ]]; then
     # if ARM_NONE_EABI toolchain seems to be present
     #generic builds, need user to implement accessors
     ./buildit on/cortex-m0 $PRESET
+    ./buildit on/cortex-m0plus $PRESET
     ./buildit on/cortex-m3 $PRESET
     ./buildit on/cortex-m4 $PRESET
     ./buildit on/cortex-m7 $PRESET
