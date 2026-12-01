@@ -32,7 +32,14 @@ __attribute__((weak,noipa)) unsigned int LBMK_cpu_timestamp_bits(){
   return 32;
 }
 
-//a duration modulo the width of the counter: one wrap of a counter narrower than 64 bits is handled
+//default: the counter's rate is unknown (0), so the host cannot check the readings against its own timing; can be
+//overridden by the user; noipa for the same reason as LBMK_clear_caches
+__attribute__((weak,noipa)) uint64_t LBMK_cpu_timestamp_hz(){
+  return 0;
+}
+
+//a duration modulo 2^bits, the width of the counter: right whenever the call lasts less than 2^bits cycles, even if
+//the counter passes through zero during it
 static uint64_t counter_delta(uint64_t end, uint64_t start){
   const unsigned int bits = LBMK_cpu_timestamp_bits();
   const uint64_t delta = end - start;
@@ -179,8 +186,11 @@ uint64_t LBMK_benchmarkit_core(uint64_t (*dut)(uintptr_t*), uintptr_t*args,  uns
 }
 
 void LBMK_announce_start(unsigned int ninfo, const char*info[]){
-  // since v0.0.16 the records carry 64-bit cycle counts: the host reads the format from this line (lean_benchmark.py)
-  write_string("\nlean-benchmark start, 64-bit cycles\n");
+  // the host reads the format from this line (lean_benchmark.py): the records carry 64-bit cycle counts (since
+  // v0.0.16), and the line is followed by the counter's width and rate (since v0.0.17)
+  write_string("\nlean-benchmark start, 64-bit cycles, counter\n");
+  write_u32(LBMK_cpu_timestamp_bits());
+  write_u64(LBMK_cpu_timestamp_hz());
   write_u32(ninfo);
   for(unsigned int i=0;i<ninfo;i++){
     write_string(info[i]);

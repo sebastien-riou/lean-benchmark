@@ -45,6 +45,40 @@ def format_size(size) -> str:
         out += f' ({size} bytes)'
     return out
 
+def correct_counter_wraps(record, bits, hz):
+    """Check the trials of one record against the host's timing, and correct the readings of a counter that wrapped.
+
+    A counter narrower than 64 bits gives durations modulo 2^bits: a call of 2^bits cycles or more reads too little, by
+    a multiple of 2^bits, and nothing on the device shows it. The device sends each trial's record right after the
+    trial, so the host's time between two records ('host seconds' of each trial) bounds the call's duration, which
+    gives the periods lost: k = round((host seconds * hz - cycles) / 2^bits). The low bits are exact, so the corrected
+    reading, cycles + k * 2^bits, is exact when k is.
+    - k >= 1: the trial gets 'cycles corrected' and 'counter wraps' = k ('cycles' keeps the reading).
+    - The trials of a record time the same call: when their corrected values differ by half a period or more, the
+      host's timing is not trusted (a delay on the link or in the host), nothing is corrected, and every trial gets
+      'counter wraps' = None.
+    Assumes what the device does between two readings besides the call (preparing the arguments, checking the
+    result, sending the record) takes less than half a period. Returns the largest k, or None when ambiguous."""
+    period = 1 << bits
+    data = record['data']
+    ks = [max(0, round((t['host seconds'] * hz - t['cycles']) / period)) for t in data]
+    if not ks or max(ks) == 0:
+        return 0
+    corrected = [t['cycles'] + k * period for t, k in zip(data, ks)]
+    if max(corrected) - min(corrected) >= period / 2:
+        for t in data:
+            t['counter wraps'] = None
+        return None
+    for t, k, c in zip(data, ks, corrected):
+        if k:
+            t['counter wraps'] = k
+            t['cycles corrected'] = c
+    return max(ks)
+
+def trial_cycles(trial):
+    """The cycles of a trial: corrected for counter wraps when the host found some (correct_counter_wraps)."""
+    return trial.get('cycles corrected', trial['cycles'])
+
 def describe_results(data,*,details=True) -> str:
     out = io.StringIO()
     def p(s):
@@ -70,7 +104,9 @@ def describe_results(data,*,details=True) -> str:
     for r in results:
         info=r['setup info']
         case_index=r.get('case_index',0)
-        cycles = get_field(r['data'],'cycles')
+        cycles = [trial_cycles(t) for t in r['data']]
+        corrected = any('cycles corrected' in t for t in r['data'])
+        ambiguous = any('counter wraps' in t and t['counter wraps'] is None for t in r['data'])
         min_cycles = min(cycles)
         max_cycles = max(cycles)
         ave_cycles = math.ceil(sum(cycles)/len(cycles))
@@ -85,7 +121,8 @@ def describe_results(data,*,details=True) -> str:
         key = f'{info['dut name']}-{info['args setup name']}'
         if key not in consolidated:
             consolidated[key]=[]
-        consolidated[key].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap})
+        consolidated[key].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap,
+                                  'corrected':corrected,'ambiguous':ambiguous})
         
         if details:
             p(f'{r['timestamp']}: {info['dut name']} with {info['args setup name']}, {info['ntrials']} trials, case {case_index}')
@@ -99,7 +136,11 @@ def describe_results(data,*,details=True) -> str:
                     stack = 'more than '
                 stack_size = format_size(t['stack size'])
                 stack += stack_size
-                msg = f'\t{format_number(t['cycles'],exact_in_brackets=True)} cycles, {stack} of stack'
+                msg = f'\t{format_number(trial_cycles(t),exact_in_brackets=True)} cycles, {stack} of stack'
+                if 'cycles corrected' in t:
+                    msg += f' (corrected: the counter wrapped {t['counter wraps']} time(s), {t['cycles']} read)'
+                elif 'counter wraps' in t:
+                    msg += ' (possible counter wrap, not corrected: the host\'s timing disagrees across the trials)'
                 if heap_reported:
                     heap = format_size(t['heap size'])
                     msg+=f', {heap} of heap'
@@ -136,6 +177,12 @@ def describe_results(data,*,details=True) -> str:
             p(f'\tMax heap:   {format_size(max_heap)}')
         else:
             p(f'\tHeap not reported')
+        ncorrected = sum(v['corrected'] for v in val)
+        nambiguous = sum(v['ambiguous'] for v in val)
+        if ncorrected:
+            p(f'\tCorrected for counter wraps (from the host\'s timing): {ncorrected} of {len(val)} records')
+        if nambiguous:
+            p(f'\tPossible counter wraps, not corrected: {nambiguous} of {len(val)} records')
         
     return out.getvalue()
 
@@ -532,9 +579,20 @@ if __name__ == '__main__':
         return out_str
 
     try:
-        # since v0.0.16 the device announces 64-bit cycle counts; older firmwares send 32-bit ones
-        banner = read_lines_until((b'lean-benchmark start', b'lean-benchmark start, 64-bit cycles'))
-        read_cycles = read_u64 if banner.rstrip().endswith(b'64-bit cycles') else read_u32
+        # the start line gives the format: 32-bit cycle counts (before v0.0.16), 64-bit ones (v0.0.16), followed by
+        # the counter's width and rate (since v0.0.17)
+        start = b'lean-benchmark start'
+        start64 = start + b', 64-bit cycles'
+        start_counter = start64 + b', counter'
+        banner = read_lines_until((start, start64, start_counter)).rstrip()
+        read_cycles = read_u32 if banner.endswith(start) else read_u64
+        counter = None
+        if banner.endswith(start_counter):
+            counter = {'bits': read_u32(), 'hz': read_u64()}
+        # the readings are checked against the host's timing (correct_counter_wraps) when read live (a UART log has no
+        # timing, and a simulator's time is not the host's), from a counter narrower than 64 bits whose rate is known
+        live = args.uart_log is None
+        check_wraps = live and counter is not None and counter['bits'] < 64 and counter['hz'] > 0
         
         info = []
         ninfo = read_u32()
@@ -552,6 +610,7 @@ if __name__ == '__main__':
             setup_info['max stack size'] = read_u32()
             nextra_data = read_u32()
             case_index = read_u32()
+            last_arrival = time.monotonic() # the record's header: the first trial runs after it
             result = dict()
             if timestamp:
                 result['timestamp'] = timestamp
@@ -562,6 +621,9 @@ if __name__ == '__main__':
             results_data = list()
             for i in range(0,setup_info['ntrials']):
                 cycles = read_cycles()
+                arrival = time.monotonic() # the device sends each trial's record right after the trial
+                host_seconds = arrival - last_arrival
+                last_arrival = arrival
                 stack  = read_u32()
                 heap   = read_u64()
                 extra_data = list()
@@ -571,8 +633,23 @@ if __name__ == '__main__':
                     length = read_u32()
                     v = source.read(length)
                     extra_data.append([name,v])
-                results_data.append({'cycles':cycles, 'stack size':stack, 'heap size': heap, 'extra data':extra_data})
+                trial = {'cycles':cycles, 'stack size':stack, 'heap size': heap, 'extra data':extra_data}
+                if live:
+                    trial['host seconds'] = host_seconds
+                results_data.append(trial)
             result['data'] = results_data
+            if check_wraps:
+                k = correct_counter_wraps(result, counter['bits'], counter['hz'])
+                what = f'{setup_info['dut name']} with {setup_info['args setup name']}, case {case_index}'
+                if k is None:
+                    logging.warning(f'{what}: possible {counter['bits']}-bit counter wrap, not corrected: the host\'s '
+                                    f'timing disagrees across the trials '
+                                    f'({", ".join(f"{t['host seconds']:.2f}" for t in results_data)} s)')
+                elif k:
+                    t = next(t for t in results_data if 'cycles corrected' in t)
+                    logging.warning(f'{what}: the {counter['bits']}-bit counter wrapped {k} time(s): '
+                                    f'{format_number(t['cycles'])} cycles read, {format_number(t['cycles corrected'])} '
+                                    f'corrected (the host timed {t['host seconds']:.2f} s)')
             results.append(result)
     except DeviceRuntimeError:
         # The device stops after reporting an exception: log what it prints next (crypto-benchmark prints an
@@ -601,6 +678,8 @@ if __name__ == '__main__':
         sys.exit('the device raised an exception: no results')
 
     out = {'info':info,'results':results}
+    if counter is not None:
+        out['counter'] = counter # since v0.0.17: the width and rate of the device's cycle counter
     if args.write_pickle != 0:
         name = build_pickle_file_name(get_timestamp(timestamp),info)
         if timestamp is None:#avoid overwriting results (unless timestamp was comming from uart-log file)

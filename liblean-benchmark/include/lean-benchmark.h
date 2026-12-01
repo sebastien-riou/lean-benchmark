@@ -6,10 +6,15 @@
 //functions that must be provided by the environment
 void LBMK_com_tx(const void*data, unsigned int size);
 uint64_t LBMK_get_cpu_timestamp();
-//optional: the width in bits of the counter LBMK_get_cpu_timestamp reads. A duration is computed modulo 2^bits, so
-//one wrap of a narrower counter is handled. 32 by default (e.g. Arm's DWT CYCCNT); return 64 for a full 64-bit
-//counter (e.g. RISC-V mcycle on RV64), which then measures calls longer than 2^32 cycles
+//optional: the width in bits of the counter LBMK_get_cpu_timestamp reads. A duration is computed modulo 2^bits, so it
+//is right whenever the call lasts less than 2^bits cycles, even if the counter passes through zero during it. 32 by
+//default (e.g. Arm's DWT CYCCNT); return 64 for a full 64-bit counter (e.g. RISC-V mcycle on RV64), which then
+//measures calls longer than 2^32 cycles
 unsigned int LBMK_cpu_timestamp_bits();
+//optional: the rate in Hz of the counter LBMK_get_cpu_timestamp reads, 0 (the default) when unknown. With the width,
+//it lets lean_benchmark.py check each reading against its own timing: a call of 2^bits cycles or more reads its
+//duration modulo 2^bits, and the host gives the corrected value (see README.md)
+uint64_t LBMK_cpu_timestamp_hz();
 void LBMK_init_heap_usage();
 uint64_t LBMK_get_heap_usage();//you can call LBMK_is_within_benchmarked_func to know if an allocation is done by the benchmarked function or not
 void LBMK_clear_caches();
