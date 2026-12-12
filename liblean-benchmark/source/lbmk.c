@@ -139,7 +139,14 @@ void __attribute__((noinline,noipa)) LBMK_init_stack(uint32_t max_size){
 
 uintptr_t __attribute__((noinline,noipa)) LBMK_measure_stack_size(uint32_t max_size){
   uint8_t stack_top;
+#ifdef __CHERI_PURE_CAPABILITY__
+  //CHERI: &stack_top is bounded to its one byte. The stack capability, moved to the same address, reaches
+  //the bytes below it.
+  uint8_t*stack = (uint8_t*)__builtin_cheri_address_set(__builtin_cheri_stack_get(),
+                                                         __builtin_cheri_address_get(&stack_top) + 1);
+#else
   uint8_t*stack = &stack_top+1;
+#endif
   stack -= max_size;
   while(STACK_MEASUREMENT_VAL==*stack){
     stack++;
@@ -172,7 +179,15 @@ uint64_t LBMK_benchmarkit_core(uint64_t (*dut)(uintptr_t*), uintptr_t*args,  uns
   uint64_t (*funcs[2])(uintptr_t*) = {donothing, dut};
   uint64_t cycles[2];
   uint64_t out = 0;
+#ifdef __CHERI_PURE_CAPABILITY__
+  //CHERI: the arguments are capabilities, which a copy byte by byte would leave without their tags. Copied
+  //whole, through volatile loads: the compiler cannot know their values either.
+  for(unsigned int i=0;i<size / sizeof(uintptr_t);i++){
+    safe_args[i] = ((volatile uintptr_t*)args)[i];
+  }
+#else
   LBMK_memcpy_io(safe_args, args, size); // prevent build time optimizations
+#endif
   LBMK_init_stack(max_stack_size);
   for(unsigned int i=0;i<2;i++){
     out = LBMK_timeit(funcs[i],safe_args,cycles+i);
