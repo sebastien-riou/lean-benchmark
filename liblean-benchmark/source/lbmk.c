@@ -135,6 +135,15 @@ uint32_t __attribute__((noinline)) ret0(void*a){return 0;}
 void __attribute__((noinline,noipa)) LBMK_init_stack(uint32_t max_size){
   uint8_t stack[max_size];
   LBMK_memset_io(stack,STACK_MEASUREMENT_VAL,max_size);
+#ifdef __clang__
+  //clang has no noipa: it inlines LBMK_memset_io here and, the array being dead, drops its stores. The stack is then
+  //never painted and LBMK_measure_stack_size reports the whole window. The assembly statement may read the array.
+#ifdef __CHERI_PURE_CAPABILITY__
+  __asm__ volatile("" : : "C"(stack) : "memory"); //a capability register
+#else
+  __asm__ volatile("" : : "r"(stack) : "memory");
+#endif
+#endif
 }
 
 uintptr_t __attribute__((noinline,noipa)) LBMK_measure_stack_size(uint32_t max_size){
