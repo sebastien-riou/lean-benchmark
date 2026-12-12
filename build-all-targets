@@ -59,6 +59,11 @@ if [[ ! -z "$RISCV_NONE_ELF" ]]; then
     ./buildit on/ch32v307 $PRESET
 fi
 
+if [[ -n "${CERISE_LLVM:-}" ]]; then
+    # Cerise (RV32Y, CHERI pure capability), with the Cerise toolchain
+    ./buildit on/rv32y-cerise $PRESET
+fi
+
 BASE_NAME=lean-benchmark
 
 OUT_FILE=lib${BASE_NAME}-$PRESET.tar.gz

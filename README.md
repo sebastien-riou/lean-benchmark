@@ -33,6 +33,8 @@ Example:
 ````
 
 The script `build-all-targets` builds all targets for a single build type, default is `minSizeRel`.
+It builds a target only when its toolchain is there: `on/rv32y-cerise` (Cerise, RV32Y with CHERI,
+pure capability) when `CERISE_LLVM` names the Cerise toolchain, whose `cerise-toolchain.cmake` it uses.
 
 Example:
 ````

@@ -1,0 +1,2 @@
+# Cerise, RV32Y (CHERI, pure capability): see target/rv32y-cerise.cmake
+include("${CMAKE_CURRENT_LIST_DIR}/../target/rv32y-cerise.cmake")
