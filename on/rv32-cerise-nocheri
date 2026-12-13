@@ -1,0 +1,2 @@
+# Cerise built without CHERI (RV32IMC + Zba Zbb Zbkb Zkn, ilp32): see target/rv32-cerise-nocheri.cmake
+include("${CMAKE_CURRENT_LIST_DIR}/../target/rv32-cerise-nocheri.cmake")
