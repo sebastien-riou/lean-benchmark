@@ -1,0 +1,9 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/gcc-riscv-none-elf.cmake")
+set(CMAKE_SYSTEM_PROCESSOR riscv32)
+
+# lowRISC Ibex, maxperf with RV32B Full, in the Ibex demo system on the Arty A7-100T: the flags of crypto-benchmark's
+# rv32-ibex-arty target (no A extension; RV32B Full decodes the ratified Zbkb)
+set(cpu_PARAMS ${cpu_PARAMS}
+  -mabi=ilp32
+  -march=rv32imc_zicsr_zifencei_zba_zbb_zbs_zbkb
+)
