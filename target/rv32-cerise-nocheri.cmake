@@ -1,5 +1,7 @@
 # A copy of crypto-benchmark's target/rv32-cerise-nocheri.cmake: the Cerise LLVM toolchain for the core built
-# without CHERI, with the integer run time in $CERISE_LLVM/cerise-sysroot-nocheri.
+# without CHERI, with the integer run time in $CERISE_LLVM/cerise-sysroot-nocheri. CERISE_RV32E (set by
+# target/rv32e-cerise-nocheri.cmake): code for 16 registers, ilp32e, with the run time in
+# $CERISE_LLVM/cerise-sysroot-nocheri-rv32e (cerise's build-runtimes.sh --no-cheri --rv32e).
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR riscv32)
 
@@ -13,13 +15,25 @@ set(CERISE_LLVM "${CERISE_LLVM}" CACHE PATH "Cerise LLVM toolchain prefix")
 set(CERISE_CODE_SIZE 131072 CACHE STRING "Cerise code RAM size in bytes")
 set(CERISE_DATA_SIZE 262144 CACHE STRING "Cerise data RAM size in bytes")
 set(CERISE_STACK_SIZE 131072 CACHE STRING "Cerise stack size in bytes, a power of 2")
-set(CERISE_MARCH rv32imc_zba_zbb_zbkb_zkne_zknd_zknh CACHE STRING "Cerise ISA (-march), the core without CHERI")
+if(CERISE_RV32E)
+  set(_cerise_name rv32e-cerise-nocheri)
+  set(_cerise_abi ilp32e)
+  set(_cerise_sysroot_name cerise-sysroot-nocheri-rv32e)
+  set(_cerise_runtime_cmd "build-runtimes.sh --no-cheri --rv32e")
+  set(CERISE_MARCH rv32emc_zba_zbb_zbkb_zkne_zknd_zknh CACHE STRING "Cerise ISA (-march), the core without CHERI")
+else()
+  set(_cerise_name rv32-cerise-nocheri)
+  set(_cerise_abi ilp32)
+  set(_cerise_sysroot_name cerise-sysroot-nocheri)
+  set(_cerise_runtime_cmd "build-runtimes.sh --no-cheri")
+  set(CERISE_MARCH rv32imc_zba_zbb_zbkb_zkne_zknd_zknh CACHE STRING "Cerise ISA (-march), the core without CHERI")
+endif()
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES CERISE_LLVM CERISE_CODE_SIZE CERISE_DATA_SIZE CERISE_MARCH
      CERISE_STACK_SIZE)
 
-set(CERISE_SYSROOT "${CERISE_LLVM}/cerise-sysroot-nocheri")
+set(CERISE_SYSROOT "${CERISE_LLVM}/${_cerise_sysroot_name}")
 if(NOT EXISTS "${CERISE_SYSROOT}/lib/libcerise.a")
-  message(FATAL_ERROR "rv32-cerise-nocheri: no run time in ${CERISE_SYSROOT} (cerise: tools/llvm/build-runtimes.sh --no-cheri)")
+  message(FATAL_ERROR "${_cerise_name}: no run time in ${CERISE_SYSROOT} (cerise: tools/llvm/${_cerise_runtime_cmd})")
 endif()
 
 set(CMAKE_C_COMPILER "${CERISE_LLVM}/bin/clang")
@@ -40,7 +54,7 @@ set(CMAKE_EXECUTABLE_SUFFIX_CXX ".elf")
 set(CMAKE_EXECUTABLE_SUFFIX_ASM ".elf")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
-set(_cerise_flags "-march=${CERISE_MARCH} -mabi=ilp32 -mno-relax -ffunction-sections -fdata-sections")
+set(_cerise_flags "-march=${CERISE_MARCH} -mabi=${_cerise_abi} -mno-relax -ffunction-sections -fdata-sections")
 set(CMAKE_C_FLAGS_INIT "${_cerise_flags}")
 set(CMAKE_CXX_FLAGS_INIT "${_cerise_flags}")
 set(CMAKE_ASM_FLAGS_INIT "${_cerise_flags}")

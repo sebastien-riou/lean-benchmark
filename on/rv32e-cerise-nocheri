@@ -1,0 +1,2 @@
+# Cerise built without CHERI, code for 16 registers (ilp32e): see target/rv32e-cerise-nocheri.cmake
+include("${CMAKE_CURRENT_LIST_DIR}/../target/rv32e-cerise-nocheri.cmake")

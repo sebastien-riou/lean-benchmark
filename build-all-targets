@@ -69,6 +69,10 @@ if [[ -n "${CERISE_LLVM:-}" && -d "$CERISE_LLVM/cerise-sysroot-nocheri" ]]; then
     # Cerise built without CHERI, with the Cerise toolchain and its integer run time
     ./buildit on/rv32-cerise-nocheri $PRESET
 fi
+if [[ -n "${CERISE_LLVM:-}" && -d "$CERISE_LLVM/cerise-sysroot-nocheri-rv32e" ]]; then
+    # the same with code for 16 registers (ilp32e), with its run time (cerise's branch rv32e)
+    ./buildit on/rv32e-cerise-nocheri $PRESET
+fi
 
 BASE_NAME=lean-benchmark
 
