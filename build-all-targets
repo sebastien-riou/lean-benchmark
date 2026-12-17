@@ -53,6 +53,7 @@ if [[ ! -z "$RISCV_NONE_ELF" ]]; then
     ./buildit on/rv32imc $PRESET
     ./buildit on/rv32imcb $PRESET
     ./buildit on/rv32-ibex-arty $PRESET
+    ./buildit on/rv32-el2-arty $PRESET
     ./buildit on/rv64imc $PRESET
     ./buildit on/rv64imac $PRESET
     ./buildit on/rv64gc $PRESET
