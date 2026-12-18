@@ -1,0 +1,2 @@
+# Cerise, RV32Y (CHERI), code for 16 registers (il32pc64e): see target/rv32e-cerise.cmake
+include("${CMAKE_CURRENT_LIST_DIR}/../target/rv32e-cerise.cmake")

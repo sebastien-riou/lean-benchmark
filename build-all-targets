@@ -73,6 +73,10 @@ if [[ -n "${CERISE_LLVM:-}" && -d "$CERISE_LLVM/cerise-sysroot-nocheri-rv32e" ]]
     # the same with code for 16 registers (ilp32e), with its run time (cerise's branch rv32e)
     ./buildit on/rv32e-cerise-nocheri $PRESET
 fi
+if [[ -n "${CERISE_LLVM:-}" && -d "$CERISE_LLVM/cerise-sysroot-rv32e" ]]; then
+    # CHERI with code for 16 registers (il32pc64e), with its run time (cerise's branch rv32e)
+    ./buildit on/rv32e-cerise $PRESET
+fi
 
 BASE_NAME=lean-benchmark
 
