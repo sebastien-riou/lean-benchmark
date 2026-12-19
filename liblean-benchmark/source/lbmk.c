@@ -38,6 +38,12 @@ __attribute__((weak,noipa)) uint64_t LBMK_cpu_timestamp_hz(){
   return 0;
 }
 
+//default: no end info (an empty list), can be overridden by the user; noipa for the same reason as LBMK_clear_caches
+__attribute__((weak,noipa)) unsigned int LBMK_end_info(const char***info){
+  *info = 0;
+  return 0;
+}
+
 //a duration modulo 2^bits, the width of the counter: right whenever the call lasts less than 2^bits cycles, even if
 //the counter passes through zero during it
 static uint64_t counter_delta(uint64_t end, uint64_t start){
@@ -187,8 +193,9 @@ uint64_t LBMK_benchmarkit_core(uint64_t (*dut)(uintptr_t*), uintptr_t*args,  uns
 
 void LBMK_announce_start(unsigned int ninfo, const char*info[]){
   // the host reads the format from this line (lean_benchmark.py): the records carry 64-bit cycle counts (since
-  // v0.0.16), and the line is followed by the counter's width and rate (since v0.0.17)
-  write_string("\nlean-benchmark start, 64-bit cycles, counter\n");
+  // v0.0.16), and the line is followed by the counter's width and rate (since v0.0.17); the records are followed by
+  // the end info (since v0.0.19)
+  write_string("\nlean-benchmark start, 64-bit cycles, counter, end info\n");
   write_u32(LBMK_cpu_timestamp_bits());
   write_u64(LBMK_cpu_timestamp_hz());
   write_u32(ninfo);
@@ -198,6 +205,13 @@ void LBMK_announce_start(unsigned int ninfo, const char*info[]){
 }
 void LBMK_announce_end(){
   write_u32(0);
+  //the end info: name/value strings as the start's info, gathered once the last record is sent (LBMK_end_info)
+  const char**info;
+  const unsigned int ninfo = LBMK_end_info(&info);
+  write_u32(ninfo);
+  for(unsigned int i=0;i<ninfo;i++){
+    write_string(info[i]);
+  }
 }
 void LBMK_benchmarkit(benchmark_setup_t*setup, unsigned int case_index){
   write_string(setup->dut_name);

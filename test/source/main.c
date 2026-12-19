@@ -93,6 +93,15 @@ void _leancom_error_handler(uint32_t err_code){
 }
 #endif
 
+//the end info (since v0.0.19): what is known once the records are sent
+unsigned int LBMK_end_info(const char***info){
+  static const char*end_info[] = {
+    "test_end_info", "done"
+  };
+  *info = end_info;
+  return sizeof(end_info)/sizeof(end_info[0]);
+}
+
 int main(int argc, const char*argv[]){
   const char*info[] = {
     "version", xstr(GIT_VERSION)

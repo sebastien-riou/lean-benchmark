@@ -87,6 +87,9 @@ def describe_results(data,*,details=True) -> str:
     results = data['results']
     for i in range(0,len(info),2) :
         p(f'{info[i]}: {info[i+1]}')
+    end_info = data.get('end info', [])
+    for i in range(0,len(end_info),2) :
+        p(f'{end_info[i]} (end): {end_info[i+1]}')
 
     keys = data['info'][::2] #items at even index
     values = data['info'][1::2] #items at odd index
@@ -580,15 +583,17 @@ if __name__ == '__main__':
 
     try:
         # the start line gives the format: 32-bit cycle counts (before v0.0.16), 64-bit ones (v0.0.16), followed by
-        # the counter's width and rate (since v0.0.17)
+        # the counter's width and rate (since v0.0.17), the records then followed by the end info (since v0.0.19)
         start = b'lean-benchmark start'
         start64 = start + b', 64-bit cycles'
         start_counter = start64 + b', counter'
-        banner = read_lines_until((start, start64, start_counter)).rstrip()
+        start_end_info = start_counter + b', end info'
+        banner = read_lines_until((start, start64, start_counter, start_end_info)).rstrip()
         read_cycles = read_u32 if banner.endswith(start) else read_u64
         counter = None
-        if banner.endswith(start_counter):
+        if banner.endswith((start_counter, start_end_info)):
             counter = {'bits': read_u32(), 'hz': read_u64()}
+        end_info = None
         # the readings are checked against the host's timing (correct_counter_wraps) when read live (a UART log has no
         # timing, and a simulator's time is not the host's), from a counter narrower than 64 bits whose rate is known
         live = args.uart_log is None
@@ -603,6 +608,8 @@ if __name__ == '__main__':
             setup_info = dict()
             setup_info['dut name'] = read_string()
             if 0 == len(setup_info['dut name']):
+                if banner.endswith(start_end_info):
+                    end_info = [read_string() for i in range(read_u32())]
                 break #end of benchmark
             setup_info['args setup name'] = read_string()
             setup_info['nargs'] = read_u32()
@@ -680,6 +687,8 @@ if __name__ == '__main__':
     out = {'info':info,'results':results}
     if counter is not None:
         out['counter'] = counter # since v0.0.17: the width and rate of the device's cycle counter
+    if end_info is not None:
+        out['end info'] = end_info # since v0.0.19: name/value pairs sent after the records, as 'info'
     if args.write_pickle != 0:
         name = build_pickle_file_name(get_timestamp(timestamp),info)
         if timestamp is None:#avoid overwriting results (unless timestamp was comming from uart-log file)

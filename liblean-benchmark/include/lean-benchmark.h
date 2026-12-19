@@ -15,6 +15,11 @@ unsigned int LBMK_cpu_timestamp_bits();
 //it lets lean_benchmark.py check each reading against its own timing: a call of 2^bits cycles or more reads its
 //duration modulo 2^bits, and the host gives the corrected value (see README.md)
 uint64_t LBMK_cpu_timestamp_hz();
+//optional: name/value pairs the device sends once the benchmark is over (LBMK_announce_end), as the info of
+//LBMK_announce_start: what is only known at the end of a run, such as a clock rate measured again to see whether it
+//moved during the run. Returns the number of strings (twice the number of pairs) and points *info at them; none by
+//default (since v0.0.19)
+unsigned int LBMK_end_info(const char***info);
 void LBMK_init_heap_usage();
 uint64_t LBMK_get_heap_usage();//you can call LBMK_is_within_benchmarked_func to know if an allocation is done by the benchmarked function or not
 void LBMK_clear_caches();

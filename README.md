@@ -11,6 +11,8 @@ Durations are 64-bit since v0.0.16. By default the counter is taken for a 32-bit
 
 Since v0.0.17 the device also sends the counter's width and rate (`LBMK_cpu_timestamp_hz()`, 0 when unknown) after the start line, and `lean_benchmark.py` checks each reading against its own timing. The device sends a trial's record right after the trial, so the time the host sees pass bounds the call's duration: a reading that lost k periods of 2^bits cycles gives k = round((host seconds × rate − reading) / 2^bits), and since its low bits are right, the corrected value is exact. The host keeps the reading in `cycles`, adds `cycles corrected` and `counter wraps` to the trial, and logs a warning; when the trials of one record disagree by half a period or more, it corrects nothing and marks them (`counter wraps` set to None). The check needs a device read live, a counter narrower than 64 bits and its rate; it assumes what the device does besides the call between two records takes less than half a period. UART logs, such as Renode's, are not checked.
 
+Since v0.0.19 the device may also send name/value pairs once the last record is sent (`LBMK_end_info()`, none by default): what is only known at the end of a run, such as a clock rate measured again to see whether it moved during the run. `lean_benchmark.py` stores them in the pickle as `end info`, a list like `info`. The start line announces them (`lean-benchmark start, 64-bit cycles, counter, end info`); the script still reads older firmwares.
+
 The library allows to add associated data to each trial. For example, if benchmarking ML-DSA sign operation, it is useful to report the number of repetitions that occured.
 
 The user specify how many trials must be done in a 'record'.
