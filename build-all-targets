@@ -77,6 +77,10 @@ if [[ -n "${CERISE_LLVM:-}" && -d "$CERISE_LLVM/cerise-sysroot-rv32e" ]]; then
     # CHERI with code for 16 registers (il32pc64e), with its run time (cerise's branch rv32e)
     ./buildit on/rv32e-cerise $PRESET
 fi
+if [[ -n "${CERISE_LLVM:-}" && -d "$CERISE_LLVM/cerise-sysroot-rv64" ]]; then
+    # the core with 64-bit integers (RV64-32Y: il32pc64 on riscv64), with its run time (cerise's branch rv64-compiler)
+    ./buildit on/rv64y-cerise $PRESET
+fi
 
 BASE_NAME=lean-benchmark
 

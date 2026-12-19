@@ -1,0 +1,2 @@
+# Cerise with 64-bit integers and RV32Y capabilities (RV64-32Y): see target/rv64y-cerise.cmake
+include("${CMAKE_CURRENT_LIST_DIR}/../target/rv64y-cerise.cmake")
