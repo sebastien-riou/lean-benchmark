@@ -1,0 +1,9 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/gcc-arm-none-eabi.cmake")
+set(CMAKE_SYSTEM_PROCESSOR armv7-m)
+
+# Arm Cortex-M3 (DesignStart Eval) on the Arty A7-100T, for the Cerise-vs-M3 benchmark: the flags of on/cortex-m3,
+# for crypto-benchmark's cortex-m3-arty target (the same core, on the board instead of Renode)
+set(cpu_PARAMS ${cpu_PARAMS}
+    -mthumb
+    -mcpu=cortex-m3
+)

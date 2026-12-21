@@ -25,6 +25,7 @@ if [[ ! -z "$ARM_NONE_EABI" ]]; then
     ./buildit on/cortex-m0 $PRESET
     ./buildit on/cortex-m0plus $PRESET
     ./buildit on/cortex-m3 $PRESET
+    ./buildit on/cortex-m3-arty $PRESET
     ./buildit on/cortex-m4 $PRESET
     ./buildit on/cortex-m7 $PRESET
     ./buildit on/cortex-m23 $PRESET
